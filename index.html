@@ -99,10 +99,18 @@ var OPEN=null;
 var FROZEN=null;
 var SL=[["a","فجر لين ظهر"],["b","ظهر لين مغرب"],["c","مغرب لين نوم"]];
 function today(){var d=new Date();return d.getFullYear()+"-"+(d.getMonth()+1)+"-"+d.getDate()}
-function clean(){var td=today();S.tasks.forEach(function(t){if(t.s&&t.sd!==td){t.s=0}})}
+function tmr(){var d=new Date();d.setDate(d.getDate()+1);return d.getFullYear()+"-"+(d.getMonth()+1)+"-"+d.getDate()}
+function clean(){var td=today(),tm=tmr();S.tasks.forEach(function(t){if(t.s&&t.sd!==td){t.s=0}});S.tasks.forEach(function(t){if(t.ts){if(t.tsd===td){if(!t.s){t.s=t.ts;t.sd=td}t.ts=0}else if(t.tsd!==tm){t.ts=0}}})}
 function cnt(sl){return S.tasks.filter(function(t){return t.s===sl&&!t.x}).length}
 function assign(t,sl){if(!sl||sl==="none"){t.s=0;return}if(t.s!==sl&&cnt(sl)>=3){alert("این بخش پر است (حداکثر ۳ کار).");return}t.s=sl;t.sd=today()}
-function slotSel(t){return '<select data-a="slot" data-id="'+t.id+'"><option value="none">برای امروز…</option>'+SL.map(function(s){return '<option value="'+s[0]+'"'+(t.s===s[0]?' selected':'')+'>'+s[1]+'</option>'}).join('')+'<option value="none">حذف از امروز</option></select>'}
+function cntT(sl){var tm=tmr();return S.tasks.filter(function(t){return t.ts===sl&&t.tsd===tm&&!t.x}).length}
+function assignT(t,sl){var tm=tmr();if(t.ts===sl&&t.tsd===tm)return;if(cntT(sl)>=3){alert("بخش فردا پر است (حداکثر ۳ کار).");return}t.ts=sl;t.tsd=tm}
+function viewTmr(){var tm=tmr();var h='<div class="card"><h2>برنامه‌ی فردا</h2><div class="lab">همین سه بخش. فردا خودکار به برنامه‌ی امروز می‌آید.</div>';
+SL.forEach(function(s){var ts=S.tasks.filter(function(t){return t.ts===s[0]&&t.tsd===tm&&!t.x}).sort(by);
+h+='<div class="lab" style="margin-top:10px"><b>'+s[1]+'</b></div>'+ts.map(function(t){return '<div class="r"><span class="n">'+E(t.n)+'</span><span class="chip">'+E(dn(t.d))+'</span><button class="x" data-rt="'+t.id+'" aria-label="حذف از فردا">×</button></div>'}).join('');
+if(ts.length<3){var opts=S.tasks.filter(function(t){return!t.x&&!(t.ts&&t.tsd===tm)}).sort(by).slice(0,8);h+='<div class="add"><select data-a="pickt" data-k="'+s[0]+'"><option value="">+ افزودن کار…</option>'+opts.map(function(t){return '<option value="'+t.id+'">'+E(t.n)+' ('+sc(t)+')</option>'}).join('')+'</select></div>'}else{h+='<div class="lab">این بخش پر است.</div>'}});
+return h+'</div>'}
+function slotSel(t){return '<select data-a="slot" data-id="'+t.id+'"><option value="none">برای امروز…</option>'+SL.map(function(s){return '<option value="'+s[0]+'"'+(t.s===s[0]?' selected':'')+'>'+s[1]+'</option>'}).join('')+'<option value="none">حذف از امروز</option>'+SL.map(function(s){return '<option value="t:'+s[0]+'"'+(t.ts===s[0]&&t.tsd===tmr()?' selected':'')+'>فردا: '+s[1]+'</option>'}).join('')+'</select>'}
 function viewToday(){
 var td=today(),tot=0;
 var h='<p class="sub">هر بخش حداکثر ۳ کار. بدون ساعت. کارهای تیک‌نخورده شب به لیست برمی‌گردند.</p>';
@@ -112,6 +120,7 @@ h+='<div class="card"><h2>'+s[1]+'</h2>'+ts.map(function(t){return '<div class="
 if(ts.length<3){var opts=S.tasks.filter(function(t){return!t.x&&!t.s}).sort(by).slice(0,8);h+='<div class="add"><select data-a="pick" data-k="'+s[0]+'"><option value="">+ افزودن کار…</option>'+opts.map(function(t){return '<option value="'+t.id+'">'+E(t.n)+' ('+sc(t)+')</option>'}).join('')+'</select></div>'}else{h+='<div class="lab">این بخش پر است.</div>'}
 h+='</div>'});
 if(tot>6)h+='<div class="lab" style="color:var(--wn)">روزت پر است؛ لازم نیست همه‌ی این‌ها را انجام بدهی.</div>';
+h+=viewTmr();
 return h}
 function snap(){var o=S.tasks.filter(function(t){return!t.x}).sort(function(a,b){return sc(b)-sc(a)});var pk={};o.forEach(function(t){if(sc(t)<S.thr)pk[t.id]=1});return{order:o.map(function(t){return t.id}),pk:pk}}
 function by(a,b){if(FROZEN){var x=FROZEN.order.indexOf(a.id),y=FROZEN.order.indexOf(b.id);if(x>-1&&y>-1)return x-y;if(x>-1)return -1;if(y>-1)return 1}return sc(b)-sc(a)}
@@ -157,7 +166,8 @@ var LB={ideas:["پارکینگ ایده","ایده‌ی تازه را اینجا
 function viewMind(){return ["ideas","anchors","rules"].map(function(k){var L=S.lists[k];return '<div class="card"><h2>'+LB[k][0]+'</h2><div class="lab">'+LB[k][1]+'</div>'+L.map(function(s,i){return '<div class="top t2"><input type="text" class="n" value="'+E(s)+'" data-a="l" data-k="'+k+'" data-i="'+i+'"><button class="x" data-ld="'+k+'|'+i+'" aria-label="حذف">×</button></div>'}).join('')+'<div class="add"><input type="text" id="la-'+k+'" placeholder="مورد تازه…"><button data-la="'+k+'">افزودن</button></div></div>'}).join('')}
 document.addEventListener("click",function(e){
 var t=e.target;
-if(t.dataset.rm){S.tasks.forEach(function(x){if(x.id===t.dataset.rm)x.s=0});save();render()}
+if(t.dataset.rt){S.tasks.forEach(function(x){if(x.id===t.dataset.rt)x.ts=0});save();render()}
+else if(t.dataset.rm){S.tasks.forEach(function(x){if(x.id===t.dataset.rm)x.s=0});save();render()}
 else if(t.dataset.close){OPEN=null;FROZEN=null;render()}
 else if(t.dataset.bkx){document.getElementById("bk").value=JSON.stringify(S)}
 else if(t.dataset.bki){try{var o=JSON.parse(document.getElementById("bk").value);if(!o||!Array.isArray(o.tasks)||!Array.isArray(o.domains))throw 0;if(!o.lists)o.lists=DEF.lists;S=o;save();render();document.getElementById("bkm").textContent="بازگردانی شد."}catch(err){document.getElementById("bkm").textContent="متن معتبر نیست."}}
@@ -173,8 +183,9 @@ var t=e.target,a=t.dataset.a;if(!a)return;
 if(a==="x"){S.tasks.forEach(function(x){if(x.id===t.dataset.id)x.x=t.checked?1:0})}
 else if(a==="f"){S.tasks.forEach(function(x){if(x.id===t.dataset.id){x[t.dataset.k]=t.dataset.k==="n"?t.value:cl(t.value);if(t.dataset.k!=="n")x.a=0}})}
 else if(a==="c"){S.domains.forEach(function(d){if(d.id===t.dataset.id)d.crit=t.value})}
-else if(a==="slot"){var tk=S.tasks.filter(function(x){return x.id===t.dataset.id})[0];if(tk)assign(tk,t.value)}
+else if(a==="slot"){var tk=S.tasks.filter(function(x){return x.id===t.dataset.id})[0];if(tk){if(t.value.indexOf("t:")===0)assignT(tk,t.value.slice(2));else assign(tk,t.value)}}
 else if(a==="pick"){var tk2=S.tasks.filter(function(x){return x.id===t.value})[0];if(tk2)assign(tk2,t.dataset.k)}
+else if(a==="pickt"){var tk3=S.tasks.filter(function(x){return x.id===t.value})[0];if(tk3)assignT(tk3,t.dataset.k)}
 else if(a==="td"){S.tasks.forEach(function(x){if(x.id===t.dataset.id)x.dd=t.checked?today():0})}
 else if(a==="dm"){S.tasks.forEach(function(x){if(x.id===t.dataset.id)x.d=t.value})}
 else if(a==="l"){S.lists[t.dataset.k][+t.dataset.i]=t.value}
