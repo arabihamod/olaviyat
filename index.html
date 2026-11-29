@@ -52,6 +52,7 @@ textarea{width:100%;background:var(--bg);color:var(--text);border:1px solid var(
 .rw{border-top:1px solid var(--line)}.rw .r{border-top:0;cursor:pointer}
 .g select{flex:none;width:100%}
 .bar{gap:4px}.bar button{padding:8px 2px;font-size:13px}
+.mi{box-shadow:inset 0 3px 0 var(--wn)}.dh{font-size:16px;margin:18px 0 8px}
 select{min-width:0;max-width:100%}.add select{width:100%;text-overflow:ellipsis;overflow:hidden}.add>*{min-width:0}
 select{background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:5px;flex:1;font:inherit}
 </style>
@@ -96,11 +97,50 @@ ts.map(function(t){return '<div class="t '+(t.x?'dn':(sc(t)<S.thr?'pk':''))+'"><
 '<button class="ghost" data-reset="1">بازنشانی به حالت اولیه</button>'}
 function render(){clean();var qb=document.getElementById("q");if(qb)qb.style.display=(tab==="today"||tab==="bk")?"none":"block";
 document.querySelectorAll(".bar button").forEach(function(b){b.className=b.dataset.tab===tab?"on":""});
-document.getElementById("root").innerHTML=(tab==="today"?viewToday():tab==="all"?viewAll():tab==="dom"?viewDom():tab==="bk"?viewBk():viewMind())+'<p class="note">داده‌ها فقط در همین مرورگر ذخیره می‌شوند.</p>'}
+document.getElementById("root").innerHTML=(tab==="today"?viewToday():tab==="all"?viewAll():tab==="dom"?viewDom():tab==="bk"?viewBk():viewMind())+'<p class="note">داده‌ها فقط در همین مرورگر ذخیره می‌شوند.</p>';mark()}
 function cl(v){v=parseInt(v,10);return isNaN(v)?3:Math.max(1,Math.min(5,v))}
 var OPEN=null;
 var FROZEN=null;
 var Q="";
+/*D3*/
+function dat(){var d=new Date();d.setDate(d.getDate()+2);return d.getFullYear()+"-"+(d.getMonth()+1)+"-"+d.getDate()}
+function clean(){var td=today(),tm=tmr(),dt=dat();
+S.tasks.forEach(function(t){if(t.s&&t.sd!==td){if(!t.x&&t.dd!==t.sd){t.m=(t.m||0)+1;t.md=td}t.s=0}});
+S.tasks.forEach(function(t){if(t.ts){if(t.tsd===td){if(!t.s){t.s=t.ts;t.sd=td}t.ts=0}else if(t.tsd!==tm){t.ts=0}}});
+S.tasks.forEach(function(t){if(t.tt){if(t.ttd===td){if(!t.s){t.s=t.tt;t.sd=td}t.tt=0}else if(t.ttd===tm){if(!t.ts){t.ts=t.tt;t.tsd=tm}t.tt=0}else if(t.ttd!==dt){t.tt=0}}})}
+function cntD(sl){var dt=dat();return S.tasks.filter(function(t){return t.tt===sl&&t.ttd===dt&&!t.x}).length}
+function assignD(t,sl){var dt=dat();if(t.tt===sl&&t.ttd===dt)return;if(cntD(sl)>=3){alert("این بخش پر است (حداکثر ۳ کار).");return}t.tt=sl;t.ttd=dt}
+function opt(t){return '<option value="'+t.id+'">'+(t.m?'● ×'+t.m+' ':'')+E(t.n)+' ('+sc(t)+')</option>'}
+function secs(title,hint,get,rmA,pickA,tick,cand){
+var h='<h2 class="dh">'+title+'</h2>'+(hint?'<div class="lab" style="margin:-4px 0 8px">'+hint+'</div>':'');
+SL.forEach(function(s){
+var ts=S.tasks.filter(function(t){return get(t)===s[0]&&!t.x}).sort(by);
+h+='<div class="card"><h2>'+s[1]+'</h2>'+ts.map(function(t){var dn2=tick&&t.dd===today();return '<div class="r '+(dn2?'dn':'')+'">'+(tick?'<input type="checkbox" data-a="td" data-id="'+t.id+'"'+(dn2?' checked':'')+' aria-label="انجام شد">':'')+'<span class="n">'+E(t.n)+'</span><span class="chip">'+E(dn(t.d))+'</span><button class="x" data-'+rmA+'="'+t.id+'" aria-label="حذف">×</button></div>'}).join('');
+if(ts.length<3){var op=S.tasks.filter(cand).sort(by).slice(0,8);h+='<div class="add"><select data-a="'+pickA+'" data-k="'+s[0]+'"><option value="">+ افزودن کار…</option>'+op.map(opt).join('')+'</select></div>'}else{h+='<div class="lab">این بخش پر است.</div>'}
+h+='</div>'});
+return h}
+function viewToday(){
+var td=today(),tm=tmr(),dt=dat();
+var tot=S.tasks.filter(function(t){return t.s&&!t.x}).length;
+var ms=S.tasks.filter(function(t){return t.m&&t.md===td&&!t.x});
+var h='';
+if(ms.length)h+='<div class="card"><h2>دیروز در برنامه بود و انجام نشد</h2>'+ms.map(function(t){return '<div class="r mi"><span class="n">'+E(t.n)+'</span><span class="chip">جامانده ×'+t.m+'</span></div>'}).join('')+'</div>';
+h+=secs('اليوم','هر بخش حداکثر ۳ کار. بدون ساعت. کار تیک‌نخورده شب برمی‌گردد و علامت می‌خورد.',function(t){return t.s},'rm','pick',1,function(t){return!t.x&&!t.s});
+if(tot>6)h+='<div class="lab" style="color:var(--wn)">روزت پر است؛ لازم نیست همه‌ی این‌ها را انجام بدهی.</div>';
+h+=secs('بكرة','',function(t){return t.ts&&t.tsd===tm?t.ts:null},'rt','pickt',0,function(t){return!t.x&&!(t.ts&&t.tsd===tm)});
+h+=secs('بعد بكرة','',function(t){return t.tt&&t.ttd===dt?t.tt:null},'rd','pickd',0,function(t){return!t.x&&!(t.tt&&t.ttd===dt)});
+return h}
+function mark(){S.tasks.forEach(function(t){if(!t.m)return;
+document.querySelectorAll('[data-id="'+t.id+'"],[data-rt="'+t.id+'"],[data-rd="'+t.id+'"]').forEach(function(el){
+var r=el.closest(".r,.t");if(!r||r.dataset.mk)return;
+r.dataset.mk=1;r.classList.add("mi");
+var c=document.createElement("span");c.className="chip";c.textContent="جامانده ×"+t.m;
+var n=r.querySelector(".n");if(n&&n.parentNode)n.parentNode.insertBefore(c,n.nextSibling)})})}
+document.addEventListener("click",function(e){var t=e.target;if(t.dataset&&t.dataset.rd){S.tasks.forEach(function(x){if(x.id===t.dataset.rd)x.tt=0});save();render()}});
+document.addEventListener("change",function(e){var t=e.target,a=t.dataset&&t.dataset.a;
+if(a==="pickd"){var k=S.tasks.filter(function(x){return x.id===t.value})[0];if(k)assignD(k,t.dataset.k);save();render()}
+else if(a==="td"&&t.checked){S.tasks.forEach(function(x){if(x.id===t.dataset.id){x.m=0;x.md=0}});save();render()}});
+/*D3END*/
 function nz(s){return String(s||"").replace(/[يى]/g,"ی").replace(/ك/g,"ک").replace(/[\u064B-\u065F\u0670\u0640]/g,"").toLowerCase()}
 function mt(t){return!Q||nz(t.n+" "+dn(t.d)).indexOf(Q)>-1}
 document.getElementById("q").addEventListener("input",function(e){Q=nz(e.target.value.trim());render()});
