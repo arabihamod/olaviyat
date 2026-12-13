@@ -179,7 +179,7 @@ if(t.dataset.rt){S.tasks.forEach(function(x){if(x.id===t.dataset.rt)x.ts=0});sav
 else if(t.dataset.rm){S.tasks.forEach(function(x){if(x.id===t.dataset.rm)x.s=0});save();render()}
 else if(t.dataset.close){OPEN=null;FROZEN=null;render()}
 else if(t.dataset.bkx){document.getElementById("bk").value=JSON.stringify(S)}
-else if(t.dataset.bki){try{var o=JSON.parse(document.getElementById("bk").value);if(!o||!Array.isArray(o.tasks)||!Array.isArray(o.domains))throw 0;if(!o.lists)o.lists=DEF.lists;snapU();S=o;ensureS();save();render();document.getElementById("bkm").textContent="بازگردانی شد."}catch(err){document.getElementById("bkm").textContent="متن معتبر نیست."}}
+else if(t.dataset.bki){try{var o=JSON.parse(document.getElementById("bk").value);if(!o||!Array.isArray(o.tasks)||!Array.isArray(o.domains))throw 0;if(!o.lists)o.lists=JSON.parse(JSON.stringify(S.lists||DEF.lists));snapU();S=o;ensureS();save();render();document.getElementById("bkm").textContent="بازگردانی شد."}catch(err){document.getElementById("bkm").textContent="متن معتبر نیست."}}
 else if(t.dataset.cap){doCap()}
 else if(t.dataset.tab){tab=t.dataset.tab;OPEN=null;FROZEN=tab==="dom"?snap():null;render()}
 else if(t.dataset.del){S.tasks=S.tasks.filter(function(x){return x.id!==t.dataset.del});save();render()}
@@ -191,13 +191,13 @@ document.addEventListener("change",function(e){
 var t=e.target,a=t.dataset.a;if(!a)return;
 if(a==="x"){S.tasks.forEach(function(x){if(x.id===t.dataset.id)x.x=t.checked?1:0})}
 else if(a==="f"){S.tasks.forEach(function(x){if(x.id===t.dataset.id){x[t.dataset.k]=t.dataset.k==="n"?t.value:cl(t.value);if(t.dataset.k!=="n")x.a=0}})}
-else if(a==="c"){S.domains.forEach(function(d){if(d.id===t.dataset.id)d.crit=t.value})}
+else if(a==="c"){S.domains.forEach(function(d){if(d.id===t.dataset.id)d.crit=t.value});save();return}
 else if(a==="slot"){var tk=S.tasks.filter(function(x){return x.id===t.dataset.id})[0];if(tk){if(t.value.indexOf("t:")===0)assignT(tk,t.value.slice(2));else assign(tk,t.value)}}
 else if(a==="pick"){var tk2=S.tasks.filter(function(x){return x.id===t.value})[0];if(tk2)assign(tk2,t.dataset.k)}
 else if(a==="pickt"){var tk3=S.tasks.filter(function(x){return x.id===t.value})[0];if(tk3)assignT(tk3,t.dataset.k)}
 else if(a==="td"){S.tasks.forEach(function(x){if(x.id===t.dataset.id)x.dd=t.checked?today():0})}
 else if(a==="dm"){S.tasks.forEach(function(x){if(x.id===t.dataset.id)x.d=t.value})}
-else if(a==="l"){S.lists[t.dataset.k][+t.dataset.i]=t.value}
+else if(a==="l"){S.lists[t.dataset.k][+t.dataset.i]=t.value;save();return}
 else if(a==="thr"){var v=parseInt(t.value,10);S.thr=isNaN(v)?10:v}
 save();render()});
 /*D3*/
@@ -242,17 +242,24 @@ else if(a==="td"&&t.checked){S.tasks.forEach(function(x){if(x.id===t.dataset.id)
 /*BK*/
 function fname(){var d=new Date();return "olaviyat-"+d.getFullYear()+"-"+(d.getMonth()+1)+"-"+d.getDate()+".txt"}
 function snapU(){try{localStorage.setItem(KEY+"_undo",JSON.stringify(S))}catch(e){}}
-function parseBk(txt){var o=JSON.parse(txt);if(!o||!Array.isArray(o.tasks)||!Array.isArray(o.domains))throw 0;if(!o.lists)o.lists=DEF.lists;return o}
+function parseBk(txt){var o=JSON.parse(txt);if(!o||!Array.isArray(o.tasks)||!Array.isArray(o.domains))throw 0;if(!o.lists)o.lists=JSON.parse(JSON.stringify(S.lists||DEF.lists));return o}
 function exportFile(){var txt=JSON.stringify(S,null,1);var m=document.getElementById("bkm");document.getElementById("bk").value=txt;
 try{var f=new File([txt],fname(),{type:"text/plain"});
-if(navigator.canShare&&navigator.canShare({files:[f]})){navigator.share({files:[f],title:"olaviyat"}).then(function(){m.textContent="فایل آماده‌ی ذخیره شد."}).catch(function(){m.textContent="لغو شد. متن بالا را می‌توانی کپی کنی."});return}
+if(navigator.canShare&&navigator.canShare({files:[f]})){navigator.share({files:[f],title:"olaviyat"}).then(function(){m.textContent="فایل آماده‌ی ذخیره شد ("+cnts()+")."}).catch(function(){m.textContent="لغو شد. متن بالا را می‌توانی کپی کنی."});return}
 var u=URL.createObjectURL(new Blob([txt],{type:"text/plain"}));var a=document.createElement("a");a.href=u;a.download=fname();document.body.appendChild(a);a.click();setTimeout(function(){URL.revokeObjectURL(u);a.remove()},500);
-m.textContent="فایل دانلود شد ("+fname()+"). اگر دانلود نشد، متن بالا را کپی کن."
+m.textContent="فایل دانلود شد: "+fname()+" ("+cnts()+"). اگر دانلود نشد، متن بالا را کپی کن."
 }catch(e){m.textContent="ساخت فایل ممکن نشد. متن بالا را کپی کن."}}
 function undoRestore(){var m=document.getElementById("bkm");try{var r=localStorage.getItem(KEY+"_undo");if(!r){m.textContent="نسخه‌ای برای برگرداندن نیست.";return}S=JSON.parse(r);ensureS();save();render();var mm=document.getElementById("bkm");if(mm)mm.textContent="برگردانده شد."}catch(e){m.textContent="برگرداندن ممکن نشد."}}
 document.addEventListener("change",function(e){var t=e.target;if(t&&t.id==="bkfile"&&t.files&&t.files[0]){var rd=new FileReader();rd.onload=function(){var m=document.getElementById("bkm");try{var o=parseBk(String(rd.result));snapU();S=o;ensureS();save();render();var mm=document.getElementById("bkm");if(mm)mm.textContent="از فایل بازگردانی شد. اگر اشتباه بود «برگرداندن» را بزن."}catch(err){if(m)m.textContent="فایل معتبر نیست؛ چیزی تغییر نکرد."}};rd.readAsText(t.files[0])}});
 document.addEventListener("click",function(e){var t=e.target;if(!t.dataset)return;if(t.dataset.bkf)exportFile();else if(t.dataset.bku)undoRestore()});
 /*BKEND*/
+/*LS*/
+function cnts(){var n=0;for(var k in S.lists)n+=S.lists[k].length;return S.tasks.length+" کار، "+n+" مورد در ذهن"}
+document.addEventListener("input",function(e){var t=e.target,a=t.dataset&&t.dataset.a;if(!a)return;
+if(a==="l"){S.lists[t.dataset.k][+t.dataset.i]=t.value;save()}
+else if(a==="c"){S.domains.forEach(function(d){if(d.id===t.dataset.id)d.crit=t.value});save()}
+else if(a==="f"&&t.dataset.k==="n"){S.tasks.forEach(function(x){if(x.id===t.dataset.id)x.n=t.value});save()}});
+/*LSEND*/
 render();
 if("serviceWorker" in navigator){navigator.serviceWorker.register("sw.js").catch(function(){})}
 </script>
